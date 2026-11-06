@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Budżet wesela</title>
+  <meta name="description" content="Planer budżetu wesela: goście, kontrahenci, warianty budżetu, płatności, eksport i import Excel.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='24' cy='36' r='14' fill='none' stroke='%237A3B4E' stroke-width='5'/%3E%3Ccircle cx='40' cy='36' r='14' fill='none' stroke='%23B8893B' stroke-width='5'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="24" cy="36" r="14"/><circle cx="40" cy="36" r="14"/></svg>
+        <div>
+          <h1>Budżet wesela</h1>
+          <p id="countdown" class="muted small"></p>
+        </div>
+      </div>
+      <div class="scenario-bar">
+        <label class="sr-only" for="scenarioSelect">Wariant budżetu</label>
+        <select id="scenarioSelect" title="Wybierz wariant budżetu"></select>
+        <div class="btn-group">
+          <button class="btn ghost" data-action="scenario-new" title="Nowy, pusty wariant">+ Nowy</button>
+          <button class="btn ghost" data-action="scenario-duplicate" title="Kopia bieżącego wariantu">Duplikuj</button>
+          <button class="btn ghost" data-action="scenario-rename">Zmień nazwę</button>
+          <button class="btn ghost danger" data-action="scenario-delete">Usuń</button>
+        </div>
+        <div class="btn-group">
+          <button class="btn primary" data-action="export-xlsx" title="Pobierz wybrany wariant jako plik Excel">⤓ Eksport do Excel</button>
+          <button class="btn" data-action="import-xlsx" title="Wczytaj wariant z pliku Excel">⤒ Import z Excel</button>
+          <input type="file" id="importFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        </div>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="summary" aria-selected="true">Podsumowanie</button>
+      <button role="tab" data-tab="settings">Goście i budżet</button>
+      <button role="tab" data-tab="vendors">Kontrahenci</button>
+      <button role="tab" data-tab="payments">Płatności</button>
+      <button role="tab" data-tab="compare">Porównanie wariantów</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- PODSUMOWANIE -->
+    <section id="tab-summary" class="tab-panel" role="tabpanel">
+      <div id="kpis" class="kpi-grid"></div>
+      <div id="budgetMeter" class="card"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Kategorie</h2>
+            <span class="legend"><i class="sw sw-plan"></i>planowane <i class="sw sw-budget"></i>budżet kategorii</span>
+          </div>
+          <div id="categoryBars"></div>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <h2>Wpływ liczby gości</h2>
+            <div id="guestImpact"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Najbliższe płatności</h2><button class="link" data-goto="payments">wszystkie →</button></div>
+            <div id="upcomingPayments"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- USTAWIENIA -->
+    <section id="tab-settings" class="tab-panel" role="tabpanel" hidden>
+      <div class="grid-2">
+        <form id="settingsForm" class="card form-grid" autocomplete="off" onsubmit="return false">
+          <h2 class="span-2">Wesele i budżet</h2>
+          <label class="span-2">Nazwa wariantu<input data-field="name" type="text" maxlength="60"></label>
+          <label>Data ślubu<input data-field="weddingDate" type="date"></label>
+          <label>Budżet całkowity (zł)<input data-field="budget" type="number" min="0" step="100" inputmode="decimal"></label>
+          <label>Rezerwa na nieprzewidziane (%)<input data-field="reservePct" type="number" min="0" max="100" step="1" inputmode="decimal">
+            <small>Doliczana do kosztów kontrahentów. Typowo 5–10%.</small></label>
+          <label>Średnia koperta na dorosłego gościa (zł)<input data-field="giftPerAdult" type="number" min="0" step="10" inputmode="decimal">
+            <small>Opcjonalnie — pozwala oszacować koszt netto.</small></label>
+
+          <h2 class="span-2">Goście</h2>
+          <label>Dorośli<input data-field="adults" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label>Dzieci<input data-field="children" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label>Dziecko płatne jako (% ceny talerzyka)<input data-field="childPct" type="number" min="0" max="100" step="5" inputmode="numeric"></label>
+          <label>Obsługa jedząca na sali<input data-field="staff" type="number" min="0" step="1" inputmode="numeric">
+            <small>DJ / zespół, fotograf, kamerzysta…</small></label>
+          <div class="span-2 guest-summary" id="guestSummary"></div>
+        </form>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Budżety kategorii</h2>
+            <div class="btn-group">
+              <button class="btn small" data-action="cat-autosplit" title="Rozdziel budżet (minus rezerwa) według typowych proporcji">Rozdziel automatycznie</button>
+              <button class="btn small ghost" data-action="cat-clear">Wyczyść</button>
+            </div>
+          </div>
+          <p class="muted small">Limity są opcjonalne. Puste pole = brak limitu dla kategorii.</p>
+          <div class="table-wrap">
+            <table class="table" id="categoryBudgetTable">
+              <thead><tr><th>Kategoria</th><th class="num">Limit (zł)</th><th class="num">Planowane</th><th class="num">Różnica</th></tr></thead>
+              <tbody></tbody>
+              <tfoot></tfoot>
+            </table>
+          </div>
+          <form class="inline-form" id="addCategoryForm">
+            <input type="text" id="newCategoryName" placeholder="Własna kategoria…" maxlength="50">
+            <button class="btn small" type="submit">Dodaj</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- KONTRAHENCI -->
+    <section id="tab-vendors" class="tab-panel" role="tabpanel" hidden>
+      <div class="toolbar">
+        <button class="btn primary" data-action="vendor-add">+ Dodaj kontrahenta</button>
+        <div class="segmented" id="vendorFilter">
+          <button data-filter="all" aria-pressed="true">Wszyscy</button>
+          <button data-filter="selected" aria-pressed="false">Wybrani</button>
+          <button data-filter="alternatives" aria-pressed="false">Alternatywy</button>
+        </div>
+        <input type="search" id="vendorSearch" placeholder="Szukaj…">
+      </div>
+      <p class="muted small hint">Możesz dodać kilka ofert w tej samej kategorii i porównać je — do budżetu wliczają się tylko zaznaczone (✓ wybrany).</p>
+      <div id="vendorList"></div>
+    </section>
+
+    <!-- PŁATNOŚCI -->
+    <section id="tab-payments" class="tab-panel" role="tabpanel" hidden>
+      <div id="paymentKpis" class="kpi-grid small"></div>
+      <div class="card">
+        <h2>Harmonogram płatności</h2>
+        <p class="muted small">Wybrani kontrahenci z pozostałą kwotą do zapłaty, posortowani po terminie.</p>
+        <div class="table-wrap"><table class="table" id="paymentsTable"></table></div>
+      </div>
+    </section>
+
+    <!-- PORÓWNANIE -->
+    <section id="tab-compare" class="tab-panel" role="tabpanel" hidden>
+      <div class="card">
+        <h2>Porównanie wariantów</h2>
+        <p class="muted small">Zestawienie wszystkich wariantów zapisanych w tej przeglądarce. Kliknij nazwę, aby przełączyć wariant.</p>
+        <div class="table-wrap"><table class="table compare" id="compareTable"></table></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer muted small">
+    Dane zapisują się automatycznie w tej przeglądarce. Aby przenieść je na inny komputer lub zrobić kopię, użyj eksportu do Excel.
+    <button class="link" data-action="reset-all">Wyczyść wszystkie dane</button>
+  </footer>
+
+  <!-- Dialog kontrahenta -->
+  <dialog id="vendorDialog">
+    <form method="dialog" id="vendorForm" class="form-grid" autocomplete="off">
+      <h2 class="span-2" id="vendorDialogTitle">Kontrahent</h2>
+      <label>Kategoria<input name="category" list="categoryList" required maxlength="50"></label>
+      <label>Nazwa / firma<input name="name" required maxlength="80"></label>
+      <label>Sposób rozliczenia<select name="pricing"></select></label>
+      <label>Cena jednostkowa (zł)<input name="price" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+      <label id="qtyLabel">Ilość<input name="qty" type="number" min="0" step="0.5" inputmode="decimal"></label>
+      <div class="cost-preview" id="costPreview"></div>
+      <label>Zapłacono (zł)<input name="paid" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label>Termin kolejnej płatności<input name="dueDate" type="date"></label>
+      <label>Status<select name="status"></select></label>
+      <label class="check"><input name="selected" type="checkbox"> Wybrany (wliczany do budżetu)</label>
+      <label class="span-2">Kontakt<input name="contact" maxlength="120" placeholder="telefon, e-mail, www"></label>
+      <label class="span-2">Notatki<textarea name="notes" rows="3" maxlength="1000"></textarea></label>
+      <div class="span-2 dialog-actions">
+        <button class="btn ghost" value="cancel" formnovalidate>Anuluj</button>
+        <button class="btn primary" value="save" id="vendorSave">Zapisz</button>
+      </div>
+    </form>
+  </dialog>
+  <datalist id="categoryList"></datalist>
+
+  <!-- Dialog ogólny -->
+  <dialog id="askDialog">
+    <form method="dialog" class="ask">
+      <h2 id="askTitle"></h2>
+      <p id="askMessage"></p>
+      <input id="askInput" type="text" maxlength="60" hidden>
+      <div class="dialog-actions" id="askButtons"></div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/xlsx-lite.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
